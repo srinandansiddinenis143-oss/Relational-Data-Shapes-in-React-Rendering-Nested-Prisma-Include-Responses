@@ -1,27 +1,42 @@
 import PropTypes from "prop-types";
 
-// TODO: This component still assumes the OLD flat response shape.
-// Fix it to read the nested Prisma include response from the API:
-//   thread.author?.name
-//   thread.author?.avatarUrl
-//   thread._count?.comments
-// Also add fallback UI so author-less seeded rows do not crash.
+const PLACEHOLDER_AVATAR = "/placeholder-avatar.svg";
+
+// Renders one thread from the nested Prisma include response:
+//   { id, title, body, author: { name, avatarUrl } | null, _count: { comments } }
 export default function ThreadItem({ thread }) {
+  // author can be null (seeded rows with no author), so read it with ?. and fall back.
+  const author = thread.author ?? null;
+  const authorName = author?.name || "Unknown author";
+  const avatarUrl = author?.avatarUrl || PLACEHOLDER_AVATAR;
+  const replyCount = thread._count?.comments ?? 0;
+
   return (
     <li className="thread">
       <div className="thread-top">
-        <img className="avatar" src="/placeholder-avatar.svg" alt="placeholder" />
+        <img
+          className="avatar"
+          src={avatarUrl}
+          alt={author ? `${authorName}'s avatar` : "Unknown author"}
+          onError={(e) => {
+            // A broken avatar URL falls back to the placeholder instead of a broken image.
+            if (!e.currentTarget.src.endsWith(PLACEHOLDER_AVATAR)) {
+              e.currentTarget.src = PLACEHOLDER_AVATAR;
+            }
+          }}
+        />
 
         <div className="thread-main">
           <h3>{thread.title}</h3>
-          <p className="meta">by {thread.authorName}</p>
+          <p className="meta">by {authorName}</p>
         </div>
 
-        <span className="badge">{thread.commentCount} replies</span>
+        <span className="badge">
+          {replyCount} {replyCount === 1 ? "reply" : "replies"}
+        </span>
       </div>
 
       <p>{thread.body}</p>
-      <p className="todo">TODO: Replace flat author fields with nested relation paths.</p>
     </li>
   );
 }
@@ -31,7 +46,12 @@ ThreadItem.propTypes = {
     id: PropTypes.number.isRequired,
     title: PropTypes.string.isRequired,
     body: PropTypes.string.isRequired,
-    authorName: PropTypes.string,
-    commentCount: PropTypes.number,
+    author: PropTypes.shape({
+      name: PropTypes.string,
+      avatarUrl: PropTypes.string,
+    }),
+    _count: PropTypes.shape({
+      comments: PropTypes.number,
+    }),
   }).isRequired,
 };
